@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4a3219">
+  <title>محل الحبوب — نظام البيع والمخزون</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 3c-4 4-7 9-7 15a7 7 0 0 0 14 0c0-6-3-11-7-15Z" fill="#f3c46b"/><path d="M16 7v18M16 13l-3-3M16 17l3-3M16 21l-3-3" stroke="#4a3219" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </div>
+        <div class="brand-text">
+          <strong id="shopNameTop">أبو ياسر للغذائية</strong>
+          <small>نظام البيع • المخزون • الدّين</small>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="todayLabel" class="date-chip"></span>
+        <span id="syncStatus" class="status-pill ok">متصل</span>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="القائمة الرئيسية">
+      <button class="tab active" data-tab="pos"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H4zM8 20h8M9 8h6M9 11h4"/></svg>البيع</button>
+      <button class="tab" data-tab="items"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7zm0 0l9 4 9-4M12 11v10"/></svg>الأصناف والمخزون<span class="tab-badge" id="badgeItems"></span></button>
+      <button class="tab" data-tab="customers"><svg viewBox="0 0 24 24"><path d="M16 19v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 9"/></svg>الزبائن والدّين<span class="tab-badge" id="badgeDebt"></span></button>
+      <button class="tab" data-tab="purchases"><svg viewBox="0 0 24 24"><path d="M3 6h13l3 4v8H3V6zm0 4h16M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>المشتريات والمورّدون<span class="tab-badge" id="badgeSupplier"></span></button>
+      <button class="tab" data-tab="reports"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</button>
+      <button class="tab" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2 2-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21h-3v-.09a1.7 1.7 0 0 0-1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06-2-2 .06-.06A1.7 1.7 0 0 0 5.4 15a1.7 1.7 0 0 0-1.56-1H3v-3h.84A1.7 1.7 0 0 0 5.4 9.7a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2-2 .06.06A1.7 1.7 0 0 0 9 5.3a1.7 1.7 0 0 0 1-1.56V3h3v.74a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06 2 2-.06.06a1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1H21v3h-.84a1.7 1.7 0 0 0-1.56 1z"/></svg>الإعدادات</button>
+    </nav>
+
+    <main id="main" class="main"></main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="modalRoot"></div>
+  <iframe id="printFrame" title="طباعة الوصل" style="position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none"></iframe>
+  <script src="app.js"></script>
+</body>
+</html>
