@@ -246,8 +246,8 @@ function viewPos() {
       return `<div class="item-card">
         ${low ? '<span class="stock-dot tag red">قارب النفاد</span>' : ''}
         <div class="item-name">${esc(i.name)}</div>
-        <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ كيلو</span></div>
-        <div class="item-sub">المخزون: ${kgStr(i.stockKg)} كيلو</div>
+        <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</span></div>
+        <div class="item-sub">المخزون: ${kgStr(i.stockKg)} ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</div>
         ${pkgMenu}
         <button class="btn sm primary" style="width:100%;margin-top:9px" data-act="add-item" data-item="${i.id}">+ إضافة للفاتورة</button>
       </div>`;
@@ -263,16 +263,23 @@ function viewPos() {
         <span class="cart-line-total">${money(num(l.kg) * num(l.unitPrice))}</span>
       </div>
       <div class="cart-line-inputs">
-        <div><label>الوزن (كيلو)</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
-        <div><label>سعر الكيلو</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
+        <div><label>${item?.unitType === 'piece' ? 'العدد (قطعة)' : 'الوزن (كيلو)'}</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
+        <div><label>${item?.unitType === 'piece' ? 'سعر القطعة' : 'سعر الكيلو'}</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
         <button class="icon-btn" data-act="cart-del" data-line="${l.lineId}" title="حذف">×</button>
       </div>
       <div class="quick-weights">
-        <button data-act="quick-kg" data-line="${l.lineId}" data-val="0.5">نصف</button>
-        <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1 ك</button>
-        <button data-act="quick-kg" data-line="${l.lineId}" data-val="1.5">1.5 ك</button>
-        <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2 ك</button>
-        ${item ? `<button data-act="quick-kg" data-line="${l.lineId}" data-val="${kgStr(item.defaultBagKg || 50)}">كيس ${kgStr(item.defaultBagKg || 50)}</button>` : ''}
+        ${item?.unitType === 'piece' ? `
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="6">6</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="12">12</button>
+        ` : `
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="0.5">نصف</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1 ك</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1.5">1.5 ك</button>
+          <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2 ك</button>
+          ${item ? `<button data-act="quick-kg" data-line="${l.lineId}" data-val="${kgStr(item.defaultBagKg || 50)}">كيس ${kgStr(item.defaultBagKg || 50)}</button>` : ''}
+        `}
         ${pkgs.map(p => `<button data-act="cart-pkg" data-line="${l.lineId}" data-pkg="${p.id}">${esc(p.name)}</button>`).join('')}
       </div>
     </div>`;
@@ -386,7 +393,13 @@ function itemModal(item) {
   openModal(isEdit ? 'تعديل الصنف: ' + esc(x.name) : 'إضافة صنف جديد', `
     <form id="itemForm" class="grid2">
       <div class="field full"><label>اسم الصنف *</label><input name="name" required value="${esc(x.name)}" placeholder="مثال: رز بسمتي، عدس أحمر، حمص..."></div>
-      <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بقوليات / دقيق / أخرى"></div>
+      <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بهارات / منظفات / غذائية"></div>
+      <div class="field"><label>وحدة البيع</label>
+        <select name="unitType">
+          <option value="kg" ${x.unitType !== 'piece' ? 'selected' : ''}>بالوزن (كيلو)</option>
+          <option value="piece" ${x.unitType === 'piece' ? 'selected' : ''}>بالقطعة / علبة / شيشة</option>
+        </select>
+      </div>
       <div class="field"><label>سعر المفرد (لكل كيلو) *</label><input name="retailPrice" type="number" min="0" step="any" required value="${esc(x.retailPrice)}" placeholder="0"></div>
       <div class="field"><label>سعر الجملة (لكل كيلو)</label><input name="wholesalePrice" type="number" min="0" step="any" value="${esc(x.wholesalePrice)}" placeholder="اتركه فارغاً للاستخدام نفس سعر المفرد"></div>
       <div class="field"><label>سعر التكلفة (لكل كيلو) — لحساب الربح</label><input name="costPrice" type="number" min="0" step="any" value="${esc(x.costPrice)}" placeholder="اختياري"></div>
@@ -968,7 +981,7 @@ document.addEventListener('click', async e => {
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const body = {
-      name: fd.get('name'), category: fd.get('category'),
+      name: fd.get('name'), category: fd.get('category'), unitType: fd.get('unitType') || 'kg',
       retailPrice: fd.get('retailPrice'), wholesalePrice: fd.get('wholesalePrice'),
       costPrice: fd.get('costPrice'), stockKg: fd.get('stockKg'),
       minStockKg: fd.get('minStockKg'), defaultBagKg: fd.get('defaultBagKg'),

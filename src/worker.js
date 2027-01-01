@@ -89,6 +89,7 @@ export default {
         id: uid('itm'),
         name,
         category: String(body.category || 'حبوب').trim(),
+        unitType: body.unitType === 'piece' ? 'piece' : 'kg',
         retailPrice: num(body.retailPrice),
         wholesalePrice: num(body.wholesalePrice || body.retailPrice),
         costPrice: num(body.costPrice),
@@ -112,6 +113,7 @@ export default {
       if (!item) return fail('الصنف غير موجود', 404);
       if (body.name !== undefined) item.name = String(body.name).trim() || item.name;
       if (body.category !== undefined) item.category = String(body.category).trim();
+      if (body.unitType !== undefined) item.unitType = body.unitType === 'piece' ? 'piece' : 'kg';
       if (body.retailPrice !== undefined) item.retailPrice = num(body.retailPrice);
       if (body.wholesalePrice !== undefined) item.wholesalePrice = num(body.wholesalePrice);
       if (body.costPrice !== undefined) item.costPrice = num(body.costPrice);
