@@ -368,13 +368,14 @@ function viewItems() {
         <input style="max-width:260px" id="itemSearch" value="${esc(ui.itemSearch)}" placeholder="بحث بالاسم أو التصنيف...">
       </div>
       ${items.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر المفرد / كيلو</th><th>سعر الجملة / كيلو</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر الشراء</th><th>سعر المفرد</th><th>سعر الجملة</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
         <tbody>${items.map(i => `<tr>
-          <td><strong>${esc(i.name)}</strong>${num(i.costPrice) > 0 ? `<div class="small muted">التكلفة: ${money(i.costPrice)}/ك</div>` : ''}</td>
+          <td><strong>${esc(i.name)}</strong></td>
           <td><span class="tag">${esc(i.category || 'عام')}</span></td>
+          <td class="td-num" style="color:var(--muted)">${num(i.costPrice) > 0 ? money(i.costPrice) : '—'}</td>
           <td class="td-num">${money(i.retailPrice)}</td>
           <td class="td-num">${money(i.wholesalePrice)}</td>
-          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${kgStr(i.stockKg)} كيلو</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
+          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${kgStr(i.stockKg)} ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
           <td>${(i.packages || []).map(p => `<span class="tag amber" style="margin:2px">${esc(p.name)}: ${kgStr(p.kg)}ك${num(p.price) > 0 ? ' / ' + money(p.price) : ''}</span>`).join('') || '<span class="muted small">—</span>'}</td>
           <td class="td-actions">
             <button class="btn sm" data-act="edit-item" data-id="${i.id}">تعديل</button>
@@ -406,6 +407,12 @@ function itemModal(item) {
       <div class="field"><label>${isEdit ? 'المخزون الحالي' : 'الرصيد الافتتاحي'} (كيلو)</label><input name="stockKg" type="number" min="0" step="any" value="${esc(x.stockKg)}" placeholder="0"></div>
       <div class="field"><label>وزن الكيس الافتراضي (كيلو)</label><input name="defaultBagKg" type="number" min="0" step="any" value="${esc(x.defaultBagKg || 50)}"></div>
       <div class="field"><label>حدّ التنبيه عند النفاد (كيلو)</label><input name="minStockKg" type="number" min="0" step="any" value="${esc(x.minStockKg)}" placeholder="مثال: 20"></div>
+      <div class="field full">
+        <div id="itemProfitPreview" class="totals" style="flex-direction:row;justify-content:space-around;text-align:center">
+          <div><div class="small muted">ربح المفرد</div><strong style="color:var(--green-text)">${money(Math.max(0, num(x.retailPrice) - num(x.costPrice)))}</strong></div>
+          <div><div class="small muted">ربح الجملة</div><strong style="color:var(--primary)">${money(Math.max(0, num(x.wholesalePrice || x.retailPrice) - num(x.costPrice)))}</strong></div>
+        </div>
+      </div>
       <div class="field full">
         <div class="row" style="justify-content:space-between"><label style="margin:0">عبوات / أكياس بوزن جاهز (اختياري)</label><button type="button" class="btn sm" data-act="pkg-add">+ إضافة عبوة</button></div>
         <div class="small muted" style="margin:4px 0 8px">مثال: «كيس 50 كيلو» أو «عبوة 5 كيلو». اترك السعر فارغاً إذا يُحسب من سعر الكيلو.</div>
