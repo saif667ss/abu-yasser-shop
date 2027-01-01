@@ -138,7 +138,9 @@ function inRange(iso, range) {
 
 /* ================== Chrome & Badges ================== */
 function renderChrome() {
-  $('#shopNameTop').textContent = state.settings.shopName || 'أبو ياسر للغذائية';
+  const shopTitle = state.settings.shopName || 'أسواق أبو ياسر للغذائية';
+  const ph = state.settings.phone ? ` &nbsp;•&nbsp; 📞 ${esc(state.settings.phone)}` : '';
+  $('#shopNameTop').innerHTML = `<div class="marquee-wrap"><div class="marquee-track"><span>${esc(shopTitle)}${ph}</span><span>${esc(shopTitle)}${ph}</span></div></div>`;
   $('#todayLabel').textContent = fmtDate(new Date().toISOString());
   const debtCount = state.customers.filter(c => {
     const b = customerBalance(c.id);
@@ -801,7 +803,7 @@ function receiptHtml(sale, copyLabel = '') {
   const cust = sale.customerId ? getCustomer(sale.customerId)?.name || 'زبون' : 'نقدي';
   return `<div class="rcpt" style="width:92mm;margin:0 auto;font-family:Tahoma,Arial,sans-serif;color:#111;font-size:12px">
     <div style="text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px">
-      <div style="font-size:17px;font-weight:bold">${esc(s.shopName || 'أبو ياسر للغذائية')}</div>
+      <div style="font-size:17px;font-weight:bold">${esc(s.shopName || 'أسواق أبو ياسر للغذائية')}</div>
       <div style="font-size:10.5px;color:#555">${esc(s.address || '')} ${s.phone ? ' | ' + esc(s.phone) : ''}</div>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px">

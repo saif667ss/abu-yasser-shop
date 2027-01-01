@@ -2,7 +2,7 @@ const DEFAULT_DB = {
   version: 1,
   seq: { sale: 0, purchase: 0 },
   settings: {
-    shopName: 'أبو ياسر للغذائية',
+    shopName: 'أسواق أبو ياسر للغذائية',
     phone: '',
     address: '',
     currency: 'د.ع',
