@@ -72,6 +72,7 @@ function setOffline(v) {
 }
 
 async function refresh() {
+  const before = JSON.stringify(state);
   try {
     state = await api('GET', 'state');
     try { localStorage.setItem('grainshop_cache', JSON.stringify(state)); } catch {}
@@ -83,11 +84,15 @@ async function refresh() {
       if (cached) state = JSON.parse(cached);
     } catch {}
   }
+  if (refresh.done && JSON.stringify(state) === before) return;
+  refresh.done = true;
   renderChrome();
   render();
 }
 
 async function mutate(method, path, body, okMsg) {
+  if (mutate.busy) return null;
+  mutate.busy = true;
   try {
     const res = await api(method, path, body);
     if (okMsg) toast(okMsg);
@@ -96,6 +101,8 @@ async function mutate(method, path, body, okMsg) {
   } catch (e) {
     toast(e.message || 'تعذّر الحفظ', true);
     return null;
+  } finally {
+    mutate.busy = false;
   }
 }
 
@@ -140,7 +147,8 @@ function inRange(iso, range) {
 function renderChrome() {
   const shopTitle = state.settings.shopName || 'أسواق أبو ياسر للغذائية';
   const ph = state.settings.phone ? ` &nbsp;•&nbsp; 📞 ${esc(state.settings.phone)}` : '';
-  $('#shopNameTop').innerHTML = `<div class="marquee-wrap"><div class="marquee-track"><span>${esc(shopTitle)}${ph}</span><span>${esc(shopTitle)}${ph}</span></div></div>`;
+  const brandHtml = `<div class="marquee-wrap"><div class="marquee-track"><span>${esc(shopTitle)}${ph}</span><span>${esc(shopTitle)}${ph}</span></div></div>`;
+  if (renderChrome.last !== brandHtml) { renderChrome.last = brandHtml; $('#shopNameTop').innerHTML = brandHtml; }
   $('#todayLabel').textContent = fmtDate(new Date().toISOString());
   const debtCount = state.customers.filter(c => {
     const b = customerBalance(c.id);
@@ -246,8 +254,8 @@ function viewPos() {
       return `<div class="item-card">
         ${low ? '<span class="stock-dot tag red">قارب النفاد</span>' : ''}
         <div class="item-name">${esc(i.name)}</div>
-        <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</span></div>
-        <div class="item-sub">المخزون: ${kgStr(i.stockKg)} ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</div>
+        <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ كيلو</span></div>
+        <div class="item-sub">المخزون: ${kgStr(i.stockKg)} كيلو</div>
         ${pkgMenu}
         <button class="btn sm primary" style="width:100%;margin-top:9px" data-act="add-item" data-item="${i.id}">+ إضافة للفاتورة</button>
       </div>`;
@@ -263,23 +271,16 @@ function viewPos() {
         <span class="cart-line-total">${money(num(l.kg) * num(l.unitPrice))}</span>
       </div>
       <div class="cart-line-inputs">
-        <div><label>${item?.unitType === 'piece' ? 'العدد (قطعة)' : 'الوزن (كيلو)'}</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
-        <div><label>${item?.unitType === 'piece' ? 'سعر القطعة' : 'سعر الكيلو'}</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
+        <div><label>الوزن (كيلو)</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
+        <div><label>سعر الكيلو</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
         <button class="icon-btn" data-act="cart-del" data-line="${l.lineId}" title="حذف">×</button>
       </div>
       <div class="quick-weights">
-        ${item?.unitType === 'piece' ? `
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="6">6</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="12">12</button>
-        ` : `
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="0.5">نصف</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1 ك</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="1.5">1.5 ك</button>
-          <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2 ك</button>
-          ${item ? `<button data-act="quick-kg" data-line="${l.lineId}" data-val="${kgStr(item.defaultBagKg || 50)}">كيس ${kgStr(item.defaultBagKg || 50)}</button>` : ''}
-        `}
+        <button data-act="quick-kg" data-line="${l.lineId}" data-val="0.5">نصف</button>
+        <button data-act="quick-kg" data-line="${l.lineId}" data-val="1">1 ك</button>
+        <button data-act="quick-kg" data-line="${l.lineId}" data-val="1.5">1.5 ك</button>
+        <button data-act="quick-kg" data-line="${l.lineId}" data-val="2">2 ك</button>
+        ${item ? `<button data-act="quick-kg" data-line="${l.lineId}" data-val="${kgStr(item.defaultBagKg || 50)}">كيس ${kgStr(item.defaultBagKg || 50)}</button>` : ''}
         ${pkgs.map(p => `<button data-act="cart-pkg" data-line="${l.lineId}" data-pkg="${p.id}">${esc(p.name)}</button>`).join('')}
       </div>
     </div>`;
@@ -368,14 +369,13 @@ function viewItems() {
         <input style="max-width:260px" id="itemSearch" value="${esc(ui.itemSearch)}" placeholder="بحث بالاسم أو التصنيف...">
       </div>
       ${items.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر الشراء</th><th>سعر المفرد</th><th>سعر الجملة</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر المفرد / كيلو</th><th>سعر الجملة / كيلو</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
         <tbody>${items.map(i => `<tr>
-          <td><strong>${esc(i.name)}</strong></td>
+          <td><strong>${esc(i.name)}</strong>${num(i.costPrice) > 0 ? `<div class="small muted">التكلفة: ${money(i.costPrice)}/ك</div>` : ''}</td>
           <td><span class="tag">${esc(i.category || 'عام')}</span></td>
-          <td class="td-num" style="color:var(--muted)">${num(i.costPrice) > 0 ? money(i.costPrice) : '—'}</td>
           <td class="td-num">${money(i.retailPrice)}</td>
           <td class="td-num">${money(i.wholesalePrice)}</td>
-          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${kgStr(i.stockKg)} ${i.unitType === 'piece' ? 'قطعة' : 'كيلو'}</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
+          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${kgStr(i.stockKg)} كيلو</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
           <td>${(i.packages || []).map(p => `<span class="tag amber" style="margin:2px">${esc(p.name)}: ${kgStr(p.kg)}ك${num(p.price) > 0 ? ' / ' + money(p.price) : ''}</span>`).join('') || '<span class="muted small">—</span>'}</td>
           <td class="td-actions">
             <button class="btn sm" data-act="edit-item" data-id="${i.id}">تعديل</button>
@@ -394,25 +394,13 @@ function itemModal(item) {
   openModal(isEdit ? 'تعديل الصنف: ' + esc(x.name) : 'إضافة صنف جديد', `
     <form id="itemForm" class="grid2">
       <div class="field full"><label>اسم الصنف *</label><input name="name" required value="${esc(x.name)}" placeholder="مثال: رز بسمتي، عدس أحمر، حمص..."></div>
-      <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بهارات / منظفات / غذائية"></div>
-      <div class="field"><label>وحدة البيع</label>
-        <select name="unitType">
-          <option value="kg" ${x.unitType !== 'piece' ? 'selected' : ''}>بالوزن (كيلو)</option>
-          <option value="piece" ${x.unitType === 'piece' ? 'selected' : ''}>بالقطعة / علبة / شيشة</option>
-        </select>
-      </div>
+      <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بقوليات / دقيق / أخرى"></div>
       <div class="field"><label>سعر المفرد (لكل كيلو) *</label><input name="retailPrice" type="number" min="0" step="any" required value="${esc(x.retailPrice)}" placeholder="0"></div>
       <div class="field"><label>سعر الجملة (لكل كيلو)</label><input name="wholesalePrice" type="number" min="0" step="any" value="${esc(x.wholesalePrice)}" placeholder="اتركه فارغاً للاستخدام نفس سعر المفرد"></div>
       <div class="field"><label>سعر التكلفة (لكل كيلو) — لحساب الربح</label><input name="costPrice" type="number" min="0" step="any" value="${esc(x.costPrice)}" placeholder="اختياري"></div>
       <div class="field"><label>${isEdit ? 'المخزون الحالي' : 'الرصيد الافتتاحي'} (كيلو)</label><input name="stockKg" type="number" min="0" step="any" value="${esc(x.stockKg)}" placeholder="0"></div>
       <div class="field"><label>وزن الكيس الافتراضي (كيلو)</label><input name="defaultBagKg" type="number" min="0" step="any" value="${esc(x.defaultBagKg || 50)}"></div>
       <div class="field"><label>حدّ التنبيه عند النفاد (كيلو)</label><input name="minStockKg" type="number" min="0" step="any" value="${esc(x.minStockKg)}" placeholder="مثال: 20"></div>
-      <div class="field full">
-        <div id="itemProfitPreview" class="totals" style="flex-direction:row;justify-content:space-around;text-align:center">
-          <div><div class="small muted">ربح المفرد</div><strong style="color:var(--green-text)">${money(Math.max(0, num(x.retailPrice) - num(x.costPrice)))}</strong></div>
-          <div><div class="small muted">ربح الجملة</div><strong style="color:var(--primary)">${money(Math.max(0, num(x.wholesalePrice || x.retailPrice) - num(x.costPrice)))}</strong></div>
-        </div>
-      </div>
       <div class="field full">
         <div class="row" style="justify-content:space-between"><label style="margin:0">عبوات / أكياس بوزن جاهز (اختياري)</label><button type="button" class="btn sm" data-act="pkg-add">+ إضافة عبوة</button></div>
         <div class="small muted" style="margin:4px 0 8px">مثال: «كيس 50 كيلو» أو «عبوة 5 كيلو». اترك السعر فارغاً إذا يُحسب من سعر الكيلو.</div>
@@ -524,9 +512,9 @@ function renderStatementBody(partyId, partyType) {
   const balFn = isSup ? supplierBalance : customerBalance;
   const tx = [];
   if (isSup) {
-    state.purchases.filter(p => p.supplierId === partyId).forEach(p => tx.push({ date: p.date, title: 'شراء بضاعة #' + p.no, debit: p.credit, due: '', credit: p.paid, note: p.note }));
+    state.purchases.filter(p => p.supplierId === partyId).forEach(p => tx.push({ date: p.date, title: 'شراء بضاعة #' + p.no, debit: p.total, due: '', credit: p.paid, note: p.note }));
   } else {
-    state.sales.filter(s => s.customerId === partyId).forEach(s => tx.push({ date: s.date, title: 'بيع #' + s.no + (s.dueDate ? ` (استحقاق ${fmtDate(s.dueDate)})` : ''), debit: s.credit, due: s.dueDate, credit: s.paid, note: s.note }));
+    state.sales.filter(s => s.customerId === partyId).forEach(s => tx.push({ date: s.date, title: 'بيع #' + s.no + (s.dueDate ? ` (استحقاق ${fmtDate(s.dueDate)})` : ''), debit: s.total, due: s.dueDate, credit: s.paid, note: s.note }));
   }
   state.payments.filter(p => p.partyType === partyType && p.partyId === partyId).forEach(p => tx.push({ date: p.date, title: 'دفعة ' + (p.note ? '— ' + p.note : ''), debit: 0, due: '', credit: p.amount, note: '' }));
   tx.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -770,7 +758,7 @@ function viewSettings() {
             </select></div>
           <div class="field"><label>أيام تنبيه الاستحقاق الافتراضية</label><input name="dueReminderDays" type="number" min="1" max="90" value="${esc(s.dueReminderDays || 7)}"></div>
           <div class="field full"><label>عبارة أسفل الوصل</label><input name="receiptFooter" value="${esc(s.receiptFooter || '')}"></div>
-          <div class="field full"><button class="btn primary" data-act="save-settings">حفظ الإعدادات</button></div>
+          <div class="field full"><button type="button" class="btn primary" data-act="save-settings">حفظ الإعدادات</button></div>
         </form>
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
@@ -885,7 +873,7 @@ function printStatement(partyType, partyId) {
   const bal = isSup ? supplierBalance(partyId) : customerBalance(partyId);
   const tx = [];
   (isSup ? state.purchases.filter(p => p.supplierId === partyId) : state.sales.filter(s => s.customerId === partyId))
-    .forEach(x => tx.push({ date: x.date, text: (isSup ? 'شراء #' : 'بيع #') + x.no, debit: x.credit, credit: x.paid }));
+    .forEach(x => tx.push({ date: x.date, text: (isSup ? 'شراء #' : 'بيع #') + x.no, debit: x.total, credit: x.paid }));
   state.payments.filter(p => p.partyType === partyType && p.partyId === partyId)
     .forEach(p => tx.push({ date: p.date, text: 'دفعة', debit: 0, credit: p.amount }));
   tx.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -914,7 +902,12 @@ document.addEventListener('click', async e => {
   if (act === 'tab') { switchTab(el.dataset.tab); return; }
 
   /* POS */
-  if (act === 'pos-type') { ui.posType = el.dataset.val; render(); return; }
+  if (act === 'pos-type') { ui.posType = el.dataset.val;
+    ui.cart.forEach(l => {
+      const it = getItem(l.itemId);
+      if (it && !l.packageName) l.unitPrice = ui.posType === 'wholesale' ? (num(it.wholesalePrice) || num(it.retailPrice)) : num(it.retailPrice);
+    });
+    render(); return; }
   if (act === 'pos-cat') { ui.category = el.dataset.val; render(); return; }
   if (act === 'add-item') { const it = getItem(el.dataset.item); if (it) cartAdd(it, null); return; }
   if (act === 'add-pkg') {
@@ -988,7 +981,7 @@ document.addEventListener('click', async e => {
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const body = {
-      name: fd.get('name'), category: fd.get('category'), unitType: fd.get('unitType') || 'kg',
+      name: fd.get('name'), category: fd.get('category'),
       retailPrice: fd.get('retailPrice'), wholesalePrice: fd.get('wholesalePrice'),
       costPrice: fd.get('costPrice'), stockKg: fd.get('stockKg'),
       minStockKg: fd.get('minStockKg'), defaultBagKg: fd.get('defaultBagKg'),
@@ -1201,4 +1194,5 @@ $('#tabs').addEventListener('click', e => {
 });
 
 refresh();
-setInterval(() => { if (!document.querySelector('.modal-backdrop')) refresh(); }, 12000);
+setInterval(() => { const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+  if (!typing && !document.querySelector('.modal-backdrop')) refresh(); }, 12000);
