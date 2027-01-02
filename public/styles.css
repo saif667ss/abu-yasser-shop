@@ -391,3 +391,4 @@ input:focus,select:focus{box-shadow:0 0 0 4px var(--primary-soft)}
 .pos-tools .seg,.invoice-head .tag,.quick-weights{display:none}
 .units{display:flex;gap:6px;margin-top:9px}.units .btn{flex:1;padding:8px 4px}
 #cam{width:min(420px,85vw);margin-bottom:10px}
+.item-card .stock-dot{position:static;align-self:flex-start;margin-bottom:6px}

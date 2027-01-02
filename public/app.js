@@ -113,17 +113,17 @@ const getCustomer = id => state.customers.find(c => c.id === id);
 const getSupplier = id => state.suppliers.find(s => s.id === id);
 
 function customerBalance(id) {
-  let bal = state.sales.filter(s => s.customerId === id).reduce((a, s) => a + num(s.credit), 0);
+  let bal = num(getCustomer(id)?.opening) + state.sales.filter(s => s.customerId === id).reduce((a, s) => a + num(s.credit), 0);
   bal -= state.payments.filter(p => p.partyType === 'customer' && p.partyId === id).reduce((a, p) => a + num(p.amount), 0);
   return Math.round(bal * 100) / 100;
 }
 function supplierBalance(id) {
-  let bal = state.purchases.filter(p => p.supplierId === id).reduce((a, p) => a + num(p.credit), 0);
+  let bal = num(getSupplier(id)?.opening) + state.purchases.filter(p => p.supplierId === id).reduce((a, p) => a + num(p.credit), 0);
   bal -= state.payments.filter(p => p.partyType === 'supplier' && p.partyId === id).reduce((a, p) => a + num(p.amount), 0);
   return Math.round(bal * 100) / 100;
 }
 function customerNextDue(id) {
-  const dates = state.sales.filter(s => s.customerId === id && num(s.credit) > 0 && s.dueDate).map(s => s.dueDate).sort();
+  const dates = state.sales.filter(s => s.customerId === id && num(s.credit) > 0 && s.dueDate).map(s => s.dueDate).concat(getCustomer(id)?.openingDue || []).sort();
   return dates[0] || '';
 }
 function isOverdue(dueDate, balance) {
@@ -230,7 +230,7 @@ function viewPos() {
   const q = ui.search.trim().toLowerCase();
   const filtered = items.filter(i =>
     (ui.category === 'الكل' || (i.category || 'عام') === ui.category) &&
-    (!q || i.name.toLowerCase().includes(q))
+    (!q || i.name.toLowerCase().includes(q) || i.barcodeW === q || i.barcodeR === q)
   );
   const t = cartTotals();
   const defaultDue = ui.dueDate || addDays(todayStr(), num(state.settings.dueReminderDays) || 7);
@@ -239,8 +239,9 @@ function viewPos() {
     <div class="pos-tools">
       <div class="pos-search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input id="posSearch" value="${esc(ui.search)}" placeholder="ابحث عن صنف (رز، عدس، حمص...)" autocomplete="off">
+        <input id="posSearch" value="${esc(ui.search)}" placeholder="اسم المادة أو الباركود" autocomplete="off">
       </div>
+      <button class="btn primary" data-x="scan">مسح بالكاميرا</button>
       <div class="seg">
         <button data-act="pos-type" data-val="retail" class="${ui.posType === 'retail' ? 'active' : ''}">مفرد</button>
         <button data-act="pos-type" data-val="wholesale" class="${ui.posType === 'wholesale' ? 'active' : ''}">جملة</button>
@@ -254,13 +255,11 @@ function viewPos() {
       return `<div class="item-card">
         ${low ? '<span class="stock-dot tag red">قارب النفاد</span>' : ''}
         <div class="item-name">${esc(i.name)}</div>
-        <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ كيلو</span></div>
         <div class="item-sub">المخزون: ${stockText(i)}</div>
-        ${pkgMenu}
-        <button class="btn sm primary" style="width:100%;margin-top:9px" data-act="add-item" data-item="${i.id}">+ إضافة للفاتورة</button>
+        <div class="units">${unitButtons(i)}</div>
       </div>`;
     }).join('')}</div>` : `<div class="empty"><h3>ما انوجد صنف بهذا الاسم</h3><p>جرّب كلمة ثانية أو أضف الصنف من صفحة الأصناف</p></div>`}`
-    : `<div class="card empty"><h3>ابدأ بإضافة أصناف محلك</h3><p>أضف الأصناف وأسعار المفرد والجملة والمخزون، بعدين تقدر تبيع منها مباشرة.</p><button class="btn primary" data-act="open-item-modal">+ إضافة أول صنف</button></div>`;
+    : `<div class="card empty"><h3>ابدأ بإضافة أصناف محلك</h3><p>أضف الأصناف وأسعار المفرد والجملة والمخزون، بعدين تقدر تبيع منها مباشرة.</p><button class="btn primary" data-act="open-item-modal">+ إضافة أول صنف</button> <button class="btn primary" data-x="scan">مسح بالكاميرا</button> <span class="small muted">أو استورد ملف Excel من «الأصناف والمخزون»</span></div>`;
 
   const linesHtml = ui.cart.length ? ui.cart.map(l => {
     const item = getItem(l.itemId);
@@ -271,8 +270,8 @@ function viewPos() {
         <span class="cart-line-total">${money(num(l.kg) * num(l.unitPrice))}</span>
       </div>
       <div class="cart-line-inputs">
-        <div><label>الوزن (بالوحدة)</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
-        <div><label>سعر الكيلو</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
+        <div><label>العدد (${esc(l.packageName)})</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="qty" value="${kgStr(l.kg / (l.factor || 1))}"></div>
+        <div><label>سعر ${esc(l.packageName)}</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="price" value="${Math.round(num(l.unitPrice) * (l.factor || 1))}"></div>
         <button class="icon-btn" data-act="cart-del" data-line="${l.lineId}" title="حذف">×</button>
       </div>
       <div class="quick-weights">
@@ -287,7 +286,7 @@ function viewPos() {
   }).join('') : `<div class="cart-empty">الفاتورة فارغة<br>اضغط على أي صنف من القائمة لإضافته</div>`;
 
   return `<div class="page-head">
-      <div><h1>شاشة البيع</h1><p>اختر الصنف، اكتب الوزن بالكيلو ( مثل 1 أو 1.5 ) أو اختر كيس جاهز</p></div>
+      <div><h1>شاشة البيع</h1><p>اضغط على وحدة البيع، وبعدها عدّل العدد</p></div>
       ${offline ? '<span class="tag red">بدون اتصال — البيانات المعروضة آخر نسخة محفوظة</span>' : ''}
     </div>
     <div class="pos-layout">
@@ -355,7 +354,7 @@ function viewItems() {
   const low = lowStockItems();
   return `<div class="page-head">
       <div><h1>الأصناف والمخزون</h1><p>عرّف أصنافك يدوياً مع سعر المفرد والجملة والعبوات الجاهزة</p></div>
-      <div class="row"><button class="btn primary" data-act="open-item-modal">+ إضافة صنف</button></div>
+      <div class="row"><button class="btn" data-x="import">استيراد ملف Excel</button><input type="file" id="xlsxFile" accept=".xlsx" hidden><button class="btn primary" data-act="open-item-modal">+ إضافة مادة</button></div>
     </div>
     <div class="stats">
       <div class="stat"><div class="stat-label">عدد الأصناف</div><div class="stat-value">${activeItems().length}</div></div>
@@ -369,14 +368,13 @@ function viewItems() {
         <input style="max-width:260px" id="itemSearch" value="${esc(ui.itemSearch)}" placeholder="بحث بالاسم أو التصنيف...">
       </div>
       ${items.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر المفرد / كيلو</th><th>سعر الجملة / كيلو</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر المفرد</th><th>سعر الجملة</th><th>المخزون</th><th style="text-align:left">إجراءات</th></tr></thead>
         <tbody>${items.map(i => `<tr>
           <td><strong>${esc(i.name)}</strong>${num(i.costPrice) > 0 ? `<div class="small muted">التكلفة: ${money(i.costPrice)}</div>` : ''}</td>
           <td><span class="tag">${esc(i.category || 'عام')}</span></td>
-          <td class="td-num">${money(i.retailPrice)}</td>
-          <td class="td-num">${money(i.wholesalePrice)}</td>
+          <td class="td-num">${i.rUnit ? money(i.retailPrice) + ' / ' + esc(i.rUnit) : '—'}</td>
+          <td class="td-num">${money(i.wholesalePrice * per(i))} / ${esc(i.wUnit)}</td>
           <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${stockText(i)}</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
-          <td>${(i.packages || []).map(p => `<span class="tag amber" style="margin:2px">${esc(p.name)}: ${kgStr(p.kg)}ك${num(p.price) > 0 ? ' / ' + money(p.price) : ''}</span>`).join('') || '<span class="muted small">—</span>'}</td>
           <td class="td-actions">
             <button class="btn sm" data-act="edit-item" data-id="${i.id}">تعديل</button>
             <button class="btn sm" data-act="adjust-item" data-id="${i.id}">جرد</button>
@@ -394,19 +392,16 @@ function itemModal(item) {
   openModal(isEdit ? 'تعديل الصنف: ' + esc(x.name) : 'إضافة صنف جديد', `
     <form id="itemForm" class="grid2">
       <div class="field full"><label>اسم الصنف *</label><input name="name" required value="${esc(x.name)}" placeholder="مثال: رز بسمتي، عدس أحمر، حمص..."></div>
+      ${[['wUnit','وحدة الجملة (كارتون، كيس)'],['rUnit','وحدة المفرد (فارغة = جملة فقط)'],['count','العدد داخل وحدة الجملة']].map(([k,t]) => `<div class="field"><label>${t}</label><input name="${k}" value="${esc(x[k] || '')}"></div>`).join('')}
+      ${[['barcodeW','باركود الجملة'],['barcodeR','باركود المفرد']].map(([k,t]) => `<div class="field"><label>${t}</label><div class="row tight"><input name="${k}" style="flex:1" value="${esc(x[k] || '')}"><button type="button" class="btn sm" data-x="code" data-for="${k}">مسح</button></div></div>`).join('')}
+      <div class="field full small muted">الأسعار والمخزون تحت تنكتب لوحدة المفرد، وإذا ماكو مفرد فلوحدة الجملة.</div>
       <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بقوليات / دقيق / أخرى"></div>
       <div class="field"><label>سعر المفرد (للوحدة) *</label><input name="retailPrice" type="number" min="0" step="any" required value="${esc(x.retailPrice)}" placeholder="0"></div>
       <div class="field"><label>سعر الجملة (للوحدة)</label><input name="wholesalePrice" type="number" min="0" step="any" value="${esc(x.wholesalePrice)}" placeholder="اتركه فارغاً للاستخدام نفس سعر المفرد"></div>
       <div class="field"><label>سعر التكلفة (للوحدة) — لحساب الربح</label><input name="costPrice" type="number" min="0" step="any" value="${esc(x.costPrice)}" placeholder="اختياري"></div>
       <div class="field"><label>${isEdit ? 'المخزون الحالي' : 'الرصيد الافتتاحي'} (بالوحدة)</label><input name="stockKg" type="number" min="0" step="any" value="${esc(x.stockKg)}" placeholder="0"></div>
-      <div class="field"><label>وزن الكيس الافتراضي (بالوحدة)</label><input name="defaultBagKg" type="number" min="0" step="any" value="${esc(x.defaultBagKg || 50)}"></div>
       <div class="field"><label>حدّ التنبيه عند النفاد (بالوحدة)</label><input name="minStockKg" type="number" min="0" step="any" value="${esc(x.minStockKg)}" placeholder="مثال: 20"></div>
-      <div class="field full">
-        <div class="row" style="justify-content:space-between"><label style="margin:0">عبوات / أكياس بوزن جاهز (اختياري)</label><button type="button" class="btn sm" data-act="pkg-add">+ إضافة عبوة</button></div>
-        <div class="small muted" style="margin:4px 0 8px">مثال: «كيس 50 كيلو» أو «عبوة 5 كيلو». اترك السعر فارغاً إذا يُحسب من سعر الكيلو.</div>
-        <div id="pkgRows">${pkgRows}</div>
-      </div>
-    </form>`, `
+      </form>`, `
     <button class="btn" data-act="close-modal">إلغاء</button>
     <button class="btn primary" data-act="submit-item" data-id="${x.id || ''}">${isEdit ? 'حفظ التعديلات' : 'إضافة الصنف'}</button>`);
 }
@@ -531,6 +526,7 @@ function renderStatementBody(partyId, partyType) {
       <div class="line"><span>الاسم</span><span><strong>${esc(party.name)}</strong></span></div>
       <div class="line grand" style="font-size:17px"><span>${isSup ? 'المتبقّي لصالح المورّد' : 'المتبقّي على الزبون'}</span><span style="color:${balFn(partyId) > 0 ? 'var(--red)' : 'var(--green)'}">${money(balFn(partyId))}</span></div>
     </div>
+    ${party.opening ? `<p>رصيد سابق: <strong>${money(party.opening)}</strong></p>` : ''}
     ${rows ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>عليه</th><th>دفع</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : '<div class="empty"><p>لا توجد حركات مسجّلة بعد</p></div>'}`;
 }
@@ -577,7 +573,7 @@ function viewPurchases() {
         <tbody>${[...state.purchases].reverse().map(p => `<tr>
           <td class="td-num">#${p.no}</td><td class="td-num">${fmtDate(p.date)}</td>
           <td>${esc(p.supplierId ? (getSupplier(p.supplierId)?.name || '—') : 'بدون مورّد')}</td>
-          <td>${p.lines.map(l => `${esc(l.name)} (${kgStr(l.kg)}ك)`).join('، ')}</td>
+          <td>${p.lines.map(l => `${esc(l.name)} (${kgStr(l.kg / per(getItem(l.itemId)))} ${esc(getItem(l.itemId)?.wUnit || '')})`).join('، ')}</td>
           <td class="td-num">${money(p.total)}</td><td class="td-num" style="color:var(--green)">${money(p.paid)}</td>
           <td class="td-num" style="color:var(--red)"><strong>${money(p.credit)}</strong></td>
         </tr>`).join('')}</tbody></table></div>`
@@ -608,7 +604,7 @@ function supplierModal(s) {
 
 let purLines = [];
 function openPurchaseModal() {
-  purLines = [{ lineId: uidLocal(), itemId: activeItems()[0]?.id || '', kg: 50, unitPrice: '' }];
+  purLines = [{ lineId: uidLocal(), itemId: activeItems()[0]?.id || '', kg: 1, unitPrice: '' }];
   openModal('تسجيل شراء بضاعة', `
     <div class="grid2" style="margin-bottom:14px">
       <div class="field"><label>المورّد</label><select id="purSupplier"><option value="">بدون مورّد</option>${state.suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
@@ -631,8 +627,8 @@ function renderPurLines() {
   const itemOpts = activeItems().map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
   el.innerHTML = purLines.map(l => `<div class="row tight pur-row" style="margin-bottom:8px">
     <select class="pl-item" style="flex:2">${itemOpts}</select>
-    <input class="pl-kg" type="number" min="0" step="any" value="${esc(l.kg)}" placeholder="كيلو" style="flex:1">
-    <input class="pl-price" type="number" min="0" step="any" value="${esc(l.unitPrice)}" placeholder="سعر/ك" style="flex:1">
+    <input class="pl-kg" type="number" min="0" step="any" value="${esc(l.kg)}" placeholder="عدد الجملة" style="flex:1">
+    <input class="pl-price" type="number" min="0" step="any" value="${esc(l.unitPrice)}" placeholder="سعر الجملة" style="flex:1">
     <span class="pl-total money" style="min-width:90px;text-align:left">${money(num(l.kg) * num(l.unitPrice))}</span>
     <button type="button" class="icon-btn" data-act="pur-del-line">×</button>
   </div>`).join('');
@@ -803,9 +799,9 @@ function closeModal() { $('#modalRoot').innerHTML = ''; }
 function receiptHtml(sale, copyLabel = '') {
   const s = state.settings;
   const rows = sale.lines.map(l => `<tr>
-    <td>${esc(l.name)}${l.packageName ? `<br><span style="font-size:10px;color:#666">${esc(l.packageName)}</span>` : ''}</td>
-    <td style="text-align:center">${kgStr(l.kg)}</td>
-    <td style="text-align:center">${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(l.unitPrice)}</td>
+    <td>${esc(l.name)}</td>
+    <td style="text-align:center">${kgStr(l.kg / (l.factor || 1))} ${esc(l.packageName)}</td>
+    <td style="text-align:center">${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(l.unitPrice * (l.factor || 1))}</td>
     <td style="text-align:left">${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(l.kg * l.unitPrice)}</td>
   </tr>`).join('');
   const cust = sale.customerId ? getCustomer(sale.customerId)?.name || 'زبون' : 'نقدي';
@@ -820,7 +816,7 @@ function receiptHtml(sale, copyLabel = '') {
     </div>
     <div style="font-size:10.5px;margin-bottom:7px">الزبون: <strong>${esc(cust)}</strong> &nbsp;|&nbsp; النوع: ${sale.type === 'wholesale' ? 'جملة' : 'مفرد'}</div>
     <table style="width:100%;border-collapse:collapse;font-size:11px">
-      <thead><tr style="border-bottom:1px solid #333"><th style="text-align:right;padding:4px 2px">الصنف</th><th style="text-align:center">كيلو</th><th style="text-align:center">سعر/ك</th><th style="text-align:left">المبلغ</th></tr></thead>
+      <thead><tr style="border-bottom:1px solid #333"><th style="text-align:right;padding:4px 2px">الصنف</th><th style="text-align:center">العدد</th><th style="text-align:center">السعر</th><th style="text-align:left">المبلغ</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div style="border-top:1px dashed #555;margin-top:6px;padding-top:6px">
@@ -883,7 +879,7 @@ function printStatement(partyType, partyId) {
     <h2 style="text-align:center;margin:0">${esc(state.settings.shopName || '')}</h2>
     <p style="text-align:center;font-size:11px;margin:2px 0 12px">كشف حساب ${isSup ? 'مورّد' : 'زبون'} — ${fmtDate(new Date().toISOString())}</p>
     <p>الاسم: <strong>${esc(party.name)}</strong> &nbsp;|&nbsp; الرصيد الحالي: <strong>${new Intl.NumberFormat('en-US').format(bal)} ${esc(state.settings.currency || 'د.ع')}</strong></p>
-    <table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid #333"><th>التاريخ</th><th>البيان</th><th>عليه</th><th>دفع</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table>
+    <p>رصيد سابق: ${money(party.opening)}</p><table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid #333"><th>التاريخ</th><th>البيان</th><th>عليه</th><th>دفع</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table>
   </div>`);
   openPrintWindow(html);
 }
@@ -948,11 +944,11 @@ document.addEventListener('click', async e => {
     const due = $('#posDue')?.value || '';
     const note = $('#posNote')?.value || '';
     const body = {
-      lines: ui.cart.map(l => ({ itemId: l.itemId, name: l.name, kg: num(l.kg), unitPrice: num(l.unitPrice), packageName: l.packageName })),
+      lines: ui.cart.map(l => ({ itemId: l.itemId, name: l.name, kg: num(l.kg), unitPrice: num(l.unitPrice), packageName: l.packageName, factor: l.factor })),
       discount: num(ui.discount),
       paid: t.paid,
       customerId: ui.customerId || null,
-      type: ui.posType,
+      type: ui.cart.some(l => l.factor > 1) ? 'wholesale' : 'retail',
       dueDate: t.credit > 0 ? due : '',
       note
     };
@@ -984,7 +980,7 @@ document.addEventListener('click', async e => {
       name: fd.get('name'), category: fd.get('category'),
       retailPrice: fd.get('retailPrice'), wholesalePrice: fd.get('wholesalePrice'),
       costPrice: fd.get('costPrice'), stockKg: fd.get('stockKg'),
-      minStockKg: fd.get('minStockKg'), defaultBagKg: fd.get('defaultBagKg'),
+      minStockKg: fd.get('minStockKg'), wUnit: fd.get('wUnit'), rUnit: fd.get('rUnit'), count: fd.get('count'), barcodeW: fd.get('barcodeW'), barcodeR: fd.get('barcodeR'),
       packages: $$('.pkg-row').map(r => ({ name: $('.pkg-name', r).value, kg: $('.pkg-kg', r).value, price: $('.pkg-price', r).value }))
     };
     const res = await mutate(id ? 'PUT' : 'POST', id ? 'items/' + id : 'items', body, id ? 'تم تعديل الصنف ' : 'تمت إضافة الصنف ');
@@ -1068,7 +1064,7 @@ document.addEventListener('click', async e => {
   }
   if (act === 'submit-purchase') {
     const lines = $$('.pur-row').map((r, i) => ({
-      itemId: purLines[i].itemId, kg: $('.pl-kg', r).value, unitPrice: $('.pl-price', r).value
+      itemId: purLines[i].itemId, kg: num($('.pl-kg', r).value) * per(getItem(purLines[i].itemId)), unitPrice: num($('.pl-price', r).value) / per(getItem(purLines[i].itemId))
     })).filter(l => num(l.kg) > 0);
     if (!lines.length) return toast('أدخل وزناً صحيحاً لصنف واحد على الأقل', true);
     const body = {
@@ -1146,8 +1142,8 @@ document.addEventListener('input', async e => {
   if (t.dataset.cart) {
     const l = ui.cart.find(x => x.lineId === t.dataset.cart);
     if (l) {
-      l[t.dataset.field] = num(t.value);
-      if (t.dataset.field === 'kg') l.packageName = '';
+      if (t.dataset.field === 'qty') l.kg = num(t.value) * (l.factor || 1);
+      else l.unitPrice = num(t.value) / (l.factor || 1);
       const box = t.closest('.cart-line');
       if (box) $('.cart-line-total', box).textContent = money(num(l.kg) * num(l.unitPrice));
       updateInvoiceTotalsOnly();
