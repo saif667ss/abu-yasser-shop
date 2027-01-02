@@ -29,6 +29,7 @@ const roundMoney = (val, settings) => {
   return Math.round(n);
 };
 
+const extra = b => ({ wUnit: String(b.wUnit || '').trim(), rUnit: String(b.rUnit || '').trim(), count: num(b.count) || 1, barcodeW: String(b.barcodeW || '').trim(), barcodeR: String(b.barcodeR || '').trim() });
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -87,7 +88,7 @@ export default {
       if (!name) return fail('اسم الصنف مطلوب');
       const item = {
         id: uid('itm'),
-        name,
+        name, ...extra(body),
         category: String(body.category || 'حبوب').trim(),
         retailPrice: num(body.retailPrice),
         wholesalePrice: num(body.wholesalePrice || body.retailPrice),
@@ -111,6 +112,7 @@ export default {
       const item = db.items.find(i => i.id === id);
       if (!item) return fail('الصنف غير موجود', 404);
       if (body.name !== undefined) item.name = String(body.name).trim() || item.name;
+      if (body.wUnit !== undefined) Object.assign(item, extra(body));
       if (body.category !== undefined) item.category = String(body.category).trim();
       if (body.retailPrice !== undefined) item.retailPrice = num(body.retailPrice);
       if (body.wholesalePrice !== undefined) item.wholesalePrice = num(body.wholesalePrice);
@@ -199,7 +201,8 @@ export default {
           kg: num(l.kg),
           unitPrice: num(l.unitPrice),
           packageName: l.packageName ? String(l.packageName) : '',
-          total: Math.round(num(l.kg) * num(l.unitPrice))
+          total: Math.round(num(l.kg) * num(l.unitPrice)),
+          factor: num(l.factor) || 1
         };
       });
       const subtotal = lines.reduce((a, l) => a + l.total, 0);
@@ -300,6 +303,20 @@ export default {
       db.adjustments.push({ id: uid('adj'), itemId: item.id, name: item.name, diff, newStock, note: String(body.note || '').trim(), date: new Date().toISOString() });
       await saveDB(env, db);
       return json(item);
+    }
+
+    if (p === '/api/import' && method === 'POST') {
+      const upsert = (list, x, prefix) => {
+        const old = list.find(o => o.name === x.name && o.active !== false);
+        if (old) Object.assign(old, x);
+        else list.push({ id: uid(prefix), stockKg: 0, active: true, createdAt: new Date().toISOString(), ...x });
+      };
+      (body.items || []).forEach(x => upsert(db.items, x, 'itm'));
+      (body.customers || []).forEach(x => upsert(db.customers, x, 'cus'));
+      (body.suppliers || []).forEach(x => upsert(db.suppliers, x, 'sup'));
+      Object.assign(db.settings, body.settings || {});
+      await saveDB(env, db);
+      return json({ ok: true });
     }
 
     // RESTORE

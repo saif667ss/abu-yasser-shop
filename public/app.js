@@ -146,7 +146,7 @@ function inRange(iso, range) {
 /* ================== Chrome & Badges ================== */
 function renderChrome() {
   const shopTitle = state.settings.shopName || 'أسواق أبو ياسر للغذائية';
-  const ph = state.settings.phone ? ` &nbsp;•&nbsp; 📞 ${esc(state.settings.phone)}` : '';
+  const ph = state.settings.phone ? ` &nbsp;•&nbsp; ${esc(state.settings.phone)}` : '';
   const brandHtml = `<div class="marquee-wrap"><div class="marquee-track"><span>${esc(shopTitle)}${ph}</span><span>${esc(shopTitle)}${ph}</span></div></div>`;
   if (renderChrome.last !== brandHtml) { renderChrome.last = brandHtml; $('#shopNameTop').innerHTML = brandHtml; }
   $('#todayLabel').textContent = fmtDate(new Date().toISOString());
@@ -255,12 +255,12 @@ function viewPos() {
         ${low ? '<span class="stock-dot tag red">قارب النفاد</span>' : ''}
         <div class="item-name">${esc(i.name)}</div>
         <div class="item-price">${money(price)} <span class="small muted" style="font-weight:500">/ كيلو</span></div>
-        <div class="item-sub">المخزون: ${kgStr(i.stockKg)} كيلو</div>
+        <div class="item-sub">المخزون: ${stockText(i)}</div>
         ${pkgMenu}
         <button class="btn sm primary" style="width:100%;margin-top:9px" data-act="add-item" data-item="${i.id}">+ إضافة للفاتورة</button>
       </div>`;
     }).join('')}</div>` : `<div class="empty"><h3>ما انوجد صنف بهذا الاسم</h3><p>جرّب كلمة ثانية أو أضف الصنف من صفحة الأصناف</p></div>`}`
-    : `<div class="card empty"><div class="empty-icon">🌾</div><h3>ابدأ بإضافة أصناف محلك</h3><p>أضف الأصناف وأسعار المفرد والجملة والمخزون، بعدين تقدر تبيع منها مباشرة.</p><button class="btn primary" data-act="open-item-modal">+ إضافة أول صنف</button></div>`;
+    : `<div class="card empty"><h3>ابدأ بإضافة أصناف محلك</h3><p>أضف الأصناف وأسعار المفرد والجملة والمخزون، بعدين تقدر تبيع منها مباشرة.</p><button class="btn primary" data-act="open-item-modal">+ إضافة أول صنف</button></div>`;
 
   const linesHtml = ui.cart.length ? ui.cart.map(l => {
     const item = getItem(l.itemId);
@@ -271,7 +271,7 @@ function viewPos() {
         <span class="cart-line-total">${money(num(l.kg) * num(l.unitPrice))}</span>
       </div>
       <div class="cart-line-inputs">
-        <div><label>الوزن (كيلو)</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
+        <div><label>الوزن (بالوحدة)</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="kg" value="${kgStr(l.kg)}"></div>
         <div><label>سعر الكيلو</label><input type="number" step="any" min="0" data-cart="${l.lineId}" data-field="unitPrice" value="${num(l.unitPrice)}"></div>
         <button class="icon-btn" data-act="cart-del" data-line="${l.lineId}" title="حذف">×</button>
       </div>
@@ -332,7 +332,7 @@ function viewPos() {
             ${t.credit > 0 ? `<div class="line due"><span>متبقّي دين ${ui.customerId ? '' : '(بدون زبون مسجّل!)'}</span><span>${money(t.credit)}</span></div>` : ''}
           </div>
           <div class="invoice-actions">
-            <button class="btn success lg" data-act="save-sale" ${!ui.cart.length ? 'disabled' : ''}>✓ إتمام البيع وطباعة الوصل</button>
+            <button class="btn success lg" data-act="save-sale" ${!ui.cart.length ? 'disabled' : ''}>إتمام البيع وطباعة الوصل</button>
             <button class="btn" data-act="save-sale-noprint" ${!ui.cart.length ? 'disabled' : ''}>إتمام بدون طباعة</button>
           </div>
         </div>
@@ -359,7 +359,7 @@ function viewItems() {
     </div>
     <div class="stats">
       <div class="stat"><div class="stat-label">عدد الأصناف</div><div class="stat-value">${activeItems().length}</div></div>
-      <div class="stat blue"><div class="stat-label">إجمالي المخزون</div><div class="stat-value">${kgStr(totalStock)} <small style="font-size:13px">كيلو</small></div></div>
+      <div class="stat blue"><div class="stat-label">إجمالي المخزون</div><div class="stat-value">${kgStr(totalStock)} <small style="font-size:13px">وحدة</small></div></div>
       <div class="stat green"><div class="stat-label">قيمة المخزون (بالتكلفة)</div><div class="stat-value" style="font-size:18px">${money(stockValue)}</div></div>
       <div class="stat red"><div class="stat-label">أصناف تحت الحد الأدنى</div><div class="stat-value">${low.length}</div></div>
     </div>
@@ -371,11 +371,11 @@ function viewItems() {
       ${items.length ? `<div class="table-wrap"><table>
         <thead><tr><th>الصنف</th><th>التصنيف</th><th>سعر المفرد / كيلو</th><th>سعر الجملة / كيلو</th><th>المخزون</th><th>عبوات جاهزة</th><th style="text-align:left">إجراءات</th></tr></thead>
         <tbody>${items.map(i => `<tr>
-          <td><strong>${esc(i.name)}</strong>${num(i.costPrice) > 0 ? `<div class="small muted">التكلفة: ${money(i.costPrice)}/ك</div>` : ''}</td>
+          <td><strong>${esc(i.name)}</strong>${num(i.costPrice) > 0 ? `<div class="small muted">التكلفة: ${money(i.costPrice)}</div>` : ''}</td>
           <td><span class="tag">${esc(i.category || 'عام')}</span></td>
           <td class="td-num">${money(i.retailPrice)}</td>
           <td class="td-num">${money(i.wholesalePrice)}</td>
-          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${kgStr(i.stockKg)} كيلو</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
+          <td class="td-num"><strong style="color:${num(i.minStockKg) > 0 && num(i.stockKg) <= num(i.minStockKg) ? 'var(--red)' : 'inherit'}">${stockText(i)}</strong>${num(i.minStockKg) > 0 ? `<div class="small muted">الحد: ${kgStr(i.minStockKg)}</div>` : ''}</td>
           <td>${(i.packages || []).map(p => `<span class="tag amber" style="margin:2px">${esc(p.name)}: ${kgStr(p.kg)}ك${num(p.price) > 0 ? ' / ' + money(p.price) : ''}</span>`).join('') || '<span class="muted small">—</span>'}</td>
           <td class="td-actions">
             <button class="btn sm" data-act="edit-item" data-id="${i.id}">تعديل</button>
@@ -383,7 +383,7 @@ function viewItems() {
             <button class="btn sm danger" data-act="del-item" data-id="${i.id}">حذف</button>
           </td>
         </tr>`).join('')}</tbody>
-      </table></div>` : `<div class="empty"><div class="empty-icon">📦</div><h3>${q ? 'لا توجد نتائج' : 'ما أُضيف أي صنف بعد'}</h3><p>${q ? 'جرّب كلمة بحث ثانية' : 'اضغط «إضافة صنف» وابدأ بمحلك'}</p>${q ? '' : '<button class="btn primary" data-act="open-item-modal">+ إضافة صنف</button>'}</div>`}
+      </table></div>` : `<div class="empty"><h3>${q ? 'لا توجد نتائج' : 'ما أُضيف أي صنف بعد'}</h3><p>${q ? 'جرّب كلمة بحث ثانية' : 'اضغط «إضافة صنف» وابدأ بمحلك'}</p>${q ? '' : '<button class="btn primary" data-act="open-item-modal">+ إضافة صنف</button>'}</div>`}
     </div>`;
 }
 
@@ -395,12 +395,12 @@ function itemModal(item) {
     <form id="itemForm" class="grid2">
       <div class="field full"><label>اسم الصنف *</label><input name="name" required value="${esc(x.name)}" placeholder="مثال: رز بسمتي، عدس أحمر، حمص..."></div>
       <div class="field"><label>التصنيف</label><input name="category" value="${esc(x.category)}" placeholder="حبوب / بقوليات / دقيق / أخرى"></div>
-      <div class="field"><label>سعر المفرد (لكل كيلو) *</label><input name="retailPrice" type="number" min="0" step="any" required value="${esc(x.retailPrice)}" placeholder="0"></div>
-      <div class="field"><label>سعر الجملة (لكل كيلو)</label><input name="wholesalePrice" type="number" min="0" step="any" value="${esc(x.wholesalePrice)}" placeholder="اتركه فارغاً للاستخدام نفس سعر المفرد"></div>
-      <div class="field"><label>سعر التكلفة (لكل كيلو) — لحساب الربح</label><input name="costPrice" type="number" min="0" step="any" value="${esc(x.costPrice)}" placeholder="اختياري"></div>
-      <div class="field"><label>${isEdit ? 'المخزون الحالي' : 'الرصيد الافتتاحي'} (كيلو)</label><input name="stockKg" type="number" min="0" step="any" value="${esc(x.stockKg)}" placeholder="0"></div>
-      <div class="field"><label>وزن الكيس الافتراضي (كيلو)</label><input name="defaultBagKg" type="number" min="0" step="any" value="${esc(x.defaultBagKg || 50)}"></div>
-      <div class="field"><label>حدّ التنبيه عند النفاد (كيلو)</label><input name="minStockKg" type="number" min="0" step="any" value="${esc(x.minStockKg)}" placeholder="مثال: 20"></div>
+      <div class="field"><label>سعر المفرد (للوحدة) *</label><input name="retailPrice" type="number" min="0" step="any" required value="${esc(x.retailPrice)}" placeholder="0"></div>
+      <div class="field"><label>سعر الجملة (للوحدة)</label><input name="wholesalePrice" type="number" min="0" step="any" value="${esc(x.wholesalePrice)}" placeholder="اتركه فارغاً للاستخدام نفس سعر المفرد"></div>
+      <div class="field"><label>سعر التكلفة (للوحدة) — لحساب الربح</label><input name="costPrice" type="number" min="0" step="any" value="${esc(x.costPrice)}" placeholder="اختياري"></div>
+      <div class="field"><label>${isEdit ? 'المخزون الحالي' : 'الرصيد الافتتاحي'} (بالوحدة)</label><input name="stockKg" type="number" min="0" step="any" value="${esc(x.stockKg)}" placeholder="0"></div>
+      <div class="field"><label>وزن الكيس الافتراضي (بالوحدة)</label><input name="defaultBagKg" type="number" min="0" step="any" value="${esc(x.defaultBagKg || 50)}"></div>
+      <div class="field"><label>حدّ التنبيه عند النفاد (بالوحدة)</label><input name="minStockKg" type="number" min="0" step="any" value="${esc(x.minStockKg)}" placeholder="مثال: 20"></div>
       <div class="field full">
         <div class="row" style="justify-content:space-between"><label style="margin:0">عبوات / أكياس بوزن جاهز (اختياري)</label><button type="button" class="btn sm" data-act="pkg-add">+ إضافة عبوة</button></div>
         <div class="small muted" style="margin:4px 0 8px">مثال: «كيس 50 كيلو» أو «عبوة 5 كيلو». اترك السعر فارغاً إذا يُحسب من سعر الكيلو.</div>
@@ -476,11 +476,11 @@ function viewCustomers() {
           <td class="td-actions">
             <button class="btn sm primary" data-act="pay-modal" data-type="customer" data-id="${c.id}">دفعة</button>
             <button class="btn sm" data-act="statement" data-type="customer" data-id="${c.id}">كشف حساب</button>
-            ${c.bal > 0 ? `<button class="btn sm" data-act="whatsapp" data-id="${c.id}" title="تذكير واتساب">💬</button>` : ''}
-            <button class="btn sm ghost" data-act="edit-customer" data-id="${c.id}">✎</button>
+            ${c.bal > 0 ? `<button class="btn sm" data-act="whatsapp" data-id="${c.id}" title="تذكير واتساب">واتساب</button>` : ''}
+            <button class="btn sm ghost" data-act="edit-customer" data-id="${c.id}">تعديل</button>
           </td>
         </tr>`).join('')}</tbody>
-      </table></div>` : `<div class="empty"><div class="empty-icon">👥</div><h3>لا يوجد زبائن</h3><p>أضف زبوناً ليسجّل عليه البيع بالدين والدفعات</p><button class="btn primary" data-act="open-customer-modal">+ إضافة زبون</button></div>`}
+      </table></div>` : `<div class="empty"><h3>لا يوجد زبائن</h3><p>أضف زبوناً ليسجّل عليه البيع بالدين والدفعات</p><button class="btn primary" data-act="open-customer-modal">+ إضافة زبون</button></div>`}
     </div>`;
 }
 
@@ -518,7 +518,7 @@ function renderStatementBody(partyId, partyType) {
   }
   state.payments.filter(p => p.partyType === partyType && p.partyId === partyId).forEach(p => tx.push({ date: p.date, title: 'دفعة ' + (p.note ? '— ' + p.note : ''), debit: 0, due: '', credit: p.amount, note: '' }));
   tx.sort((a, b) => new Date(a.date) - new Date(b.date));
-  let running = 0;
+  let running = num(party.opening);
   const rows = tx.map(t => {
     running += num(t.debit) - num(t.credit);
     return `<tr><td class="td-num">${fmtDate(t.date)}</td><td>${esc(t.title)}</td>
@@ -581,7 +581,7 @@ function viewPurchases() {
           <td class="td-num">${money(p.total)}</td><td class="td-num" style="color:var(--green)">${money(p.paid)}</td>
           <td class="td-num" style="color:var(--red)"><strong>${money(p.credit)}</strong></td>
         </tr>`).join('')}</tbody></table></div>`
-        : `<div class="empty"><div class="empty-icon">🚚</div><h3>لا توجد مشتريات مسجّلة</h3><p>سجّل أول عملية شراء لتحديث المخزون وحساب المورّد</p><button class="btn primary" data-act="open-purchase-modal">+ تسجيل شراء</button></div>`}
+        : `<div class="empty"><h3>لا توجد مشتريات مسجّلة</h3><p>سجّل أول عملية شراء لتحديث المخزون وحساب المورّد</p><button class="btn primary" data-act="open-purchase-modal">+ تسجيل شراء</button></div>`}
       </div>` : `
       <div class="card">${state.suppliers.length ? `<div class="table-wrap"><table>
         <thead><tr><th>المورّد</th><th>الهاتف</th><th>ما عليك له</th><th style="text-align:left">إجراءات</th></tr></thead>
@@ -591,9 +591,9 @@ function viewPurchases() {
           <td class="td-actions">
             <button class="btn sm primary" data-act="pay-modal" data-type="supplier" data-id="${s.id}">دفعة</button>
             <button class="btn sm" data-act="statement" data-type="supplier" data-id="${s.id}">كشف حساب</button>
-            <button class="btn sm ghost" data-act="edit-supplier" data-id="${s.id}">✎</button>
+            <button class="btn sm ghost" data-act="edit-supplier" data-id="${s.id}">تعديل</button>
           </td></tr>`).join('')}</tbody></table></div>`
-        : `<div class="empty"><div class="empty-icon">🏢</div><h3>لا يوجد مورّدون</h3><p>أضف مورّديك لتتبع المشتريات والديون</p><button class="btn primary" data-act="open-supplier-modal">+ إضافة مورّد</button></div>`}
+        : `<div class="empty"><h3>لا يوجد مورّدون</h3><p>أضف مورّديك لتتبع المشتريات والديون</p><button class="btn primary" data-act="open-supplier-modal">+ إضافة مورّد</button></div>`}
       </div>`}`;
 }
 
@@ -710,17 +710,17 @@ function viewReports() {
     <div class="grid2" style="align-items:start">
       <div class="card">
         <div class="card-head"><h2>أكثر الأصناف مبيعاً</h2></div>
-        ${top.length ? `<div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody>${top.map(t => `<tr><td><strong>${esc(t.name)}</strong></td><td class="td-num">${kgStr(t.kg)} كيلو</td><td class="td-num">${money(t.amount)}</td></tr>`).join('')}</tbody></table></div>`
+        ${top.length ? `<div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody>${top.map(t => `<tr><td><strong>${esc(t.name)}</strong></td><td class="td-num">${kgStr(t.kg)}</td><td class="td-num">${money(t.amount)}</td></tr>`).join('')}</tbody></table></div>`
           : '<div class="empty"><p>لا توجد مبيعات في هذه الفترة</p></div>'}
       </div>
       <div class="card">
         <div class="card-head"><h2>تنبيهات</h2></div>
         ${low.length || overdue.length ? `
           ${low.length ? `<h3 style="font-size:14px;color:var(--red);margin:0 0 8px">أصناف قاربت على النفاد</h3>
-          <div class="table-wrap" style="margin-bottom:14px"><table><thead><tr><th>الصنف</th><th>الباقي</th></tr></thead><tbody>${low.map(i => `<tr><td>${esc(i.name)}</td><td class="td-num">${kgStr(i.stockKg)} كيلو</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <div class="table-wrap" style="margin-bottom:14px"><table><thead><tr><th>الصنف</th><th>الباقي</th></tr></thead><tbody>${low.map(i => `<tr><td>${esc(i.name)}</td><td class="td-num">${stockText(i)}</td></tr>`).join('')}</tbody></table></div>` : ''}
           ${overdue.length ? `<h3 style="font-size:14px;color:var(--red);margin:0 0 8px">ديون متأخّرة</h3>
           <div class="table-wrap"><table><thead><tr><th>الزبون</th><th>الاستحقاق</th><th>المبلغ</th></tr></thead><tbody>${overdue.map(c => `<tr><td>${esc(c.name)}</td><td class="td-num">${fmtDate(c.due)}</td><td class="td-num">${money(c.bal)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-        ` : '<div class="empty"><p>كل شي تمام، ما فيه تنبيهات حالياً ✓</p></div>'}
+        ` : '<div class="empty"><p>كل شي تمام، ما فيه تنبيهات حالياً </p></div>'}
       </div>
     </div>
     <div class="card" style="margin-top:16px">
@@ -767,15 +767,15 @@ function viewSettings() {
           <p class="small muted" style="margin-top:0">افتح نفس هذا الرابط على جهاز الكاونتر وجوالك لتشوفوا نفس البيانات مباشرة، أو انسخ رابط «المتابعة فقط» لتلفونك.</p>
           <div class="row">
             <button class="btn" data-act="copy-link">نسخ رابط الكاونتر</button>
-            <button class="btn primary" data-act="copy-view-link">📱 نسخ رابط المتابعة للتلفون (قراءة فقط)</button>
+            <button class="btn primary" data-act="copy-view-link">نسخ رابط المتابعة للتلفون (قراءة فقط)</button>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><h2>النسخ الاحتياطي</h2></div>
           <p class="small muted" style="margin-top:0">يُحفظ نسخة تلقائية يومياً على الخادم، وتقدر تنزّل نسخة بيدك أو تستعيدها.</p>
           <div class="row">
-            <button class="btn" data-act="export-backup">⬇ تنزيل نسخة احتياطية</button>
-            <button class="btn" data-act="import-backup">⬆ استعادة من ملف</button>
+            <button class="btn" data-act="export-backup">تنزيل نسخة احتياطية</button>
+            <button class="btn" data-act="import-backup">استعادة من ملف</button>
             <input id="restoreFile" type="file" accept="application/json,.json" style="display:none">
           </div>
         </div>
@@ -839,7 +839,7 @@ function receiptHtml(sale, copyLabel = '') {
 function showReceipt(sale) {
   openModal('وصل البيع #' + sale.no, `<div class="receipt-preview">${receiptHtml(sale)}</div>`, `
     <button class="btn" data-act="open-print-page" data-id="${sale.id}">فتح صفحة الطباعة</button>
-    <button class="btn primary" data-act="do-print" data-id="${sale.id}">🖨 طباعة (أصل + صورة)</button>
+    <button class="btn primary" data-act="do-print" data-id="${sale.id}">طباعة (أصل + صورة)</button>
     <button class="btn" data-act="close-modal">إغلاق</button>`);
 }
 
@@ -850,7 +850,7 @@ function printDocHtml(innerHtml) {
 }
 function printReceipt(sale) {
   const html = printDocHtml(`<div class="sheet">${receiptHtml(sale, 'الأصل — للزبون')}</div>
-    <div class="cut"><span>✂ قصّ هنا — صورة المحل</span></div>
+    <div class="cut"><span>قصّ هنا — صورة المحل</span></div>
     <div class="sheet">${receiptHtml(sale, 'الصورة — للمحل')}</div>`);
   try {
     const frame = $('#printFrame');
@@ -877,7 +877,7 @@ function printStatement(partyType, partyId) {
   state.payments.filter(p => p.partyType === partyType && p.partyId === partyId)
     .forEach(p => tx.push({ date: p.date, text: 'دفعة', debit: 0, credit: p.amount }));
   tx.sort((a, b) => new Date(a.date) - new Date(b.date));
-  let run = 0;
+  let run = num(party.opening);
   const rows = tx.map(t => { run += num(t.debit) - num(t.credit); return `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.text)}</td><td>${t.debit ? new Intl.NumberFormat('en-US').format(t.debit) : '—'}</td><td>${t.credit ? new Intl.NumberFormat('en-US').format(t.credit) : '—'}</td><td>${new Intl.NumberFormat('en-US').format(run)}</td></tr>`; }).join('');
   const html = printDocHtml(`<div class="sheet" style="font-family:Tahoma,Arial;font-size:12px">
     <h2 style="text-align:center;margin:0">${esc(state.settings.shopName || '')}</h2>
@@ -956,7 +956,7 @@ document.addEventListener('click', async e => {
       dueDate: t.credit > 0 ? due : '',
       note
     };
-    const sale = await mutate('POST', 'sales', body, 'تم تسجيل البيع ✓');
+    const sale = await mutate('POST', 'sales', body, 'تم تسجيل البيع ');
     if (sale) {
       ui.cart = []; ui.discount = ''; ui.paid = ''; ui.paidMode = 'full'; ui.dueDate = ''; ui.note = '';
       render();
@@ -987,14 +987,14 @@ document.addEventListener('click', async e => {
       minStockKg: fd.get('minStockKg'), defaultBagKg: fd.get('defaultBagKg'),
       packages: $$('.pkg-row').map(r => ({ name: $('.pkg-name', r).value, kg: $('.pkg-kg', r).value, price: $('.pkg-price', r).value }))
     };
-    const res = await mutate(id ? 'PUT' : 'POST', id ? 'items/' + id : 'items', body, id ? 'تم تعديل الصنف ✓' : 'تمت إضافة الصنف ✓');
+    const res = await mutate(id ? 'PUT' : 'POST', id ? 'items/' + id : 'items', body, id ? 'تم تعديل الصنف ' : 'تمت إضافة الصنف ');
     if (res) closeModal();
     return;
   }
   if (act === 'submit-adjust') {
     const newStock = $('#adjNew')?.value;
     const note = $('#adjNote')?.value;
-    const res = await mutate('POST', 'adjustments', { itemId: id, newStock, note }, 'تم تحديث المخزون ✓');
+    const res = await mutate('POST', 'adjustments', { itemId: id, newStock, note }, 'تم تحديث المخزون ');
     if (res) closeModal();
     return;
   }
@@ -1008,7 +1008,7 @@ document.addEventListener('click', async e => {
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const body = { name: fd.get('name'), phone: fd.get('phone'), address: fd.get('address') };
-    const res = await mutate(id ? 'PUT' : 'POST', id ? 'customers/' + id : 'customers', body, 'تم الحفظ ✓');
+    const res = await mutate(id ? 'PUT' : 'POST', id ? 'customers/' + id : 'customers', body, 'تم الحفظ ');
     if (res) { closeModal(); render(); }
     return;
   }
@@ -1019,7 +1019,7 @@ document.addEventListener('click', async e => {
     const fd = new FormData(form);
     const res = await mutate('POST', 'payments', {
       partyType: el.dataset.type, partyId: id, amount: fd.get('amount'), date: fd.get('date'), note: fd.get('note')
-    }, 'تم تسجيل الدفعة ✓');
+    }, 'تم تسجيل الدفعة ');
     if (res) closeModal();
     return;
   }
@@ -1049,7 +1049,7 @@ document.addEventListener('click', async e => {
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const res = await mutate(id ? 'PUT' : 'POST', id ? 'suppliers/' + id : 'suppliers',
-      { name: fd.get('name'), phone: fd.get('phone'), address: fd.get('address') }, 'تم الحفظ ✓');
+      { name: fd.get('name'), phone: fd.get('phone'), address: fd.get('address') }, 'تم الحفظ ');
     if (res) closeModal();
     return;
   }
@@ -1078,7 +1078,7 @@ document.addEventListener('click', async e => {
       note: $('#purNote')?.value || '',
       lines
     };
-    const res = await mutate('POST', 'purchases', body, 'تم تسجيل الشراء وتحديث المخزون ✓');
+    const res = await mutate('POST', 'purchases', body, 'تم تسجيل الشراء وتحديث المخزون ');
     if (res) closeModal();
     return;
   }
@@ -1095,7 +1095,7 @@ document.addEventListener('click', async e => {
   if (act === 'do-print') { const sale = state.sales.find(s => s.id === id); if (sale) printReceipt(sale); return; }
   if (act === 'open-print-page') {
     const sale = state.sales.find(s => s.id === id);
-    if (sale) openPrintWindow(printDocHtml(`<div class="sheet">${receiptHtml(sale, 'الأصل — للزبون')}</div><div class="cut"><span>✂ قصّ هنا — صورة المحل</span></div><div class="sheet">${receiptHtml(sale, 'الصورة — للمحل')}</div>`));
+    if (sale) openPrintWindow(printDocHtml(`<div class="sheet">${receiptHtml(sale, 'الأصل — للزبون')}</div><div class="cut"><span>قصّ هنا — صورة المحل</span></div><div class="sheet">${receiptHtml(sale, 'الصورة — للمحل')}</div>`));
     return;
   }
 
@@ -1103,17 +1103,17 @@ document.addEventListener('click', async e => {
   if (act === 'save-settings') {
     const fd = new FormData($('#settingsForm'));
     const body = Object.fromEntries(fd.entries());
-    await mutate('PUT', 'settings', body, 'تم حفظ الإعدادات ✓');
+    await mutate('PUT', 'settings', body, 'تم حفظ الإعدادات ');
     return;
   }
   if (act === 'copy-link') {
-    try { await navigator.clipboard.writeText(location.origin); toast('تم نسخ رابط الكاونتر ✓'); }
+    try { await navigator.clipboard.writeText(location.origin); toast('تم نسخ رابط الكاونتر '); }
     catch { prompt('انسخ هذا الرابط:', location.origin); }
     return;
   }
   if (act === 'copy-view-link') {
     const url = location.origin + '/?mode=view';
-    try { await navigator.clipboard.writeText(url); toast('تم نسخ رابط المتابعة للتلفون ✓'); }
+    try { await navigator.clipboard.writeText(url); toast('تم نسخ رابط المتابعة للتلفون '); }
     catch { prompt('انسخ رابط المتابعة للتلفون:', url); }
     return;
   }
@@ -1167,7 +1167,7 @@ document.addEventListener('change', async e => {
     try {
       const json = JSON.parse(await t.files[0].text());
       if (confirm('استعادة هذه النسخة ستستبدل البيانات الحالية، هل تريد المتابعة؟')) {
-        await mutate('POST', 'restore', json, 'تمت الاستعادة ✓');
+        await mutate('POST', 'restore', json, 'تمت الاستعادة ');
       }
     } catch { toast('ملف غير صالح', true); }
     t.value = '';
