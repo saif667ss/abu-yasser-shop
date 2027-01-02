@@ -9,4 +9,4 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "abu-yasser-db"
-database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+database_id = "557e6edc-9b1e-4ad0-8b11-1e92dda9e4d4"
